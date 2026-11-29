@@ -54,10 +54,10 @@ node scripts/fetch-nearby-stars.mjs
 npm run fetch-complete-stars
 ```
 
-[`data/backdrop-stars-50ly.json`](data/backdrop-stars-50ly.json) is the finished list for a 50 light year map: every star within 50 ly that is not an exoplanet host system, with each host's own star already removed and uncertain Hipparcos distances left out. Rebuild it from the two files above (no network):
+[`data/stars-50ly.json`](data/stars-50ly.json) is the one finished list for a 50 light year map: every star within 50 ly, Sol included, each once. Exoplanet host systems are flagged `isHost` with their `hostName`; uncertain Hipparcos distances are left out. Rebuild it from the two files above (no network):
 
 ```bash
-npm run build-backdrop-50ly
+npm run build-stars-50ly
 ```
 
 Then package a release from the existing snapshots:

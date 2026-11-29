@@ -1,16 +1,19 @@
 /**
- * Build data/backdrop-stars-50ly.json: the finished list of stars within 50 light
- * years of Sol that are not exoplanet host systems. Ready to draw; nothing left
- * for the reader to filter or de-duplicate.
+ * Build data/stars-50ly.json: the one finished list of every star within 50 light
+ * years of Sol, Sol included. Each star appears once. A star that is an exoplanet
+ * host system is flagged and carries the host's name and its position from
+ * exoplanets.json. Nothing is left for the reader to filter or de-duplicate.
  *
  * Reads data/complete-stars.json and data/exoplanets.json (no network).
  *   - Stars within 50 ly.
  *   - Hipparcos-only stars whose distance is uncertain by more than 10% are left
  *     out, unless a companion already in the list confirms the distance.
- *   - Each host system's own star is removed once, so a host is never drawn twice
- *     and its companions (alf Cen A and B beside Proxima) stay.
+ *   - Each host system is matched to its own star once, so a host is never listed
+ *     twice and its companions (alf Cen A and B beside Proxima) are separate rows.
+ *   - A host with no star in the catalogues (brown dwarfs) gets a row from
+ *     exoplanets.json alone.
  *
- * Usage: node scripts/build-backdrop-50ly.mjs
+ * Usage: node scripts/build-stars-50ly.mjs
  */
 
 import { readFile, writeFile } from "node:fs/promises";
@@ -19,7 +22,7 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DATA = join(__dirname, "..", "data");
-const OUT = join(DATA, "backdrop-stars-50ly.json");
+const OUT = join(DATA, "stars-50ly.json");
 
 const RADIUS_LY = 50;
 const PC_TO_LY = 3.26156;
@@ -71,7 +74,7 @@ const hosts = exo.systems.filter((h) => {
   return distPc != null && distPc * PC_TO_LY <= RADIUS_LY;
 });
 
-const hostCopiesRemoved = [];
+const hostRows = [];
 const hostsWithoutStar = [];
 const companionsKept = [];
 for (const h of hosts) {
@@ -86,12 +89,22 @@ for (const h of hosts) {
       ownSep = sep;
     }
   }
-  if (!own) {
-    hostsWithoutStar.push(h.name);
-    continue;
-  }
-  stars = stars.filter((s) => s !== own);
-  hostCopiesRemoved.push({ host: h.name, star: label(own) });
+  const blank = {
+    catalogue: "exoplanets", gaiaEdr3: null, hip: null, hd: null, name: null, plxMas: null, plxErrMas: null,
+    gMag: null, bpRp: null, hpMag: null, vMag: h.vmag ?? null, bV: null, spType: h.spectype ?? null, ruwe: null,
+  };
+  if (!own) hostsWithoutStar.push(h.name);
+  else stars = stars.filter((s) => s !== own);
+  hostRows.push({
+    ...(own ?? blank),
+    ra: h.ra,
+    dec: h.dec,
+    distPc,
+    isHost: true,
+    hostName: h.name,
+    planetCount: (h.planets ?? []).length,
+  });
+  if (!own) continue;
   for (const s of stars) {
     if (Math.abs(s.distPc - distPc) <= HOST_DISTANCE_TOLERANCE * distPc && sepArcsec(h, s) <= HOST_ARCSEC) {
       companionsKept.push({ host: h.name, star: label(s) });
@@ -99,23 +112,36 @@ for (const h of hosts) {
   }
 }
 
-stars.sort((a, b) => a.distPc - b.distPc);
-const out = stars.map((s) => ({
-  id: s.gaiaEdr3 != null ? `gaia-${s.gaiaEdr3}` : `hip-${s.hip}`,
+const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const sol = {
+  catalogue: "sol", gaiaEdr3: null, hip: null, hd: null, name: "Sol", ra: null, dec: null, distPc: 0,
+  plxMas: null, plxErrMas: null, gMag: null, bpRp: null, hpMag: null, vMag: null, bV: null, spType: "G2V",
+  ruwe: null, isHost: true, hostName: "Sol", planetCount: null,
+};
+const all = [sol, ...hostRows, ...stars.map((s) => ({ ...s, isHost: false, hostName: null, planetCount: null }))];
+all.sort((a, b) => a.distPc - b.distPc);
+const out = all.map((s) => ({
+  id:
+    s.catalogue === "sol" ? "sol"
+    : s.gaiaEdr3 != null ? `gaia-${s.gaiaEdr3}`
+    : s.hip != null ? `hip-${s.hip}`
+    : `host-${slug(s.hostName)}`,
   ...s,
   distLy: s.distPc * PC_TO_LY,
 }));
 
 const payload = {
   source:
-    "Stars within 50 ly of Sol that are not exoplanet host systems. Built from complete-stars.json (Gaia Catalogue of Nearby Stars plus Hipparcos) and exoplanets.json by scripts/build-backdrop-50ly.mjs",
+    "Every star within 50 ly of Sol, Sol included, each once; exoplanet host systems flagged isHost with hostName and their exoplanets.json position. Built from complete-stars.json (Gaia Catalogue of Nearby Stars plus Hipparcos) and exoplanets.json by scripts/build-stars-50ly.mjs",
   radiusLy: RADIUS_LY,
   epoch: complete.epoch,
   completeStarsFetchedAt: complete.fetchedAt,
   exoplanetsFetchedAt: exo.fetchedAt,
   starCount: out.length,
-  hostSystems: hosts.length,
-  hostCopiesRemoved,
+  hostSystems: hostRows.length + 1,
+  otherStars: stars.length,
+  hostDistanceCorrectionsPc: HOST_DISTANCE_PC,
+  hostRowsDropped: HOST_ROWS_DROPPED,
   hostsWithoutStar,
   companionsKeptBesideHosts: companionsKept,
   keptByCompanion: keptByCompanion.map(label),
@@ -125,7 +151,7 @@ const payload = {
 
 await writeFile(OUT, JSON.stringify(payload));
 console.log(
-  `Wrote ${out.length} backdrop stars -> ${OUT} (${hostCopiesRemoved.length} host copies removed, ` +
-    `${hostsWithoutStar.length} hosts without a star, ${leftOutUncertain.length} left out for uncertain distance, ` +
+  `Wrote ${out.length} stars -> ${OUT} (${hostRows.length + 1} host systems with Sol, ${stars.length} other stars, ` +
+    `${hostsWithoutStar.length} hosts without a catalogue star, ${leftOutUncertain.length} left out for uncertain distance, ` +
     `${keptByCompanion.length} kept by a companion)`
 );

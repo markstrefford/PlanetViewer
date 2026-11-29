@@ -9,7 +9,7 @@
     "fetch-exoplanets": "node scripts/fetch-exoplanets.mjs",
     "fetch-nearby-stars": "node scripts/fetch-nearby-stars.mjs",
     "fetch-complete-stars": "node scripts/fetch-complete-stars.mjs",
-    "build-backdrop-50ly": "node scripts/build-backdrop-50ly.mjs",
+    "build-stars-50ly": "node scripts/build-stars-50ly.mjs",
     "export-static": "node export-static.mjs",
     "build": "node export-static.mjs",
     "start": "npx --yes serve -p 8080"
