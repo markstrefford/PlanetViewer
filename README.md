@@ -48,6 +48,12 @@ node scripts/fetch-nearby-stars.mjs
 # Windows: Fetch-Data.cmd
 ```
 
+[`data/complete-stars.json`](data/complete-stars.json) is every catalogued star within 30 pc: the Gaia Catalogue of Nearby Stars plus the Hipparcos stars it lacks (Sirius, Vega, alf Cen A/B and other stars too bright for Gaia). `data/nearby-stars.json` keeps only clean single-star Gaia fits and is not a complete list. The viewer does not load it; refresh it on its own:
+
+```bash
+npm run fetch-complete-stars
+```
+
 Then package a release from the existing snapshots:
 
 ```bash

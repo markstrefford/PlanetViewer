@@ -8,6 +8,7 @@
     "fetch-data": "node scripts/fetch-exoplanets.mjs && node scripts/fetch-nearby-stars.mjs",
     "fetch-exoplanets": "node scripts/fetch-exoplanets.mjs",
     "fetch-nearby-stars": "node scripts/fetch-nearby-stars.mjs",
+    "fetch-complete-stars": "node scripts/fetch-complete-stars.mjs",
     "export-static": "node export-static.mjs",
     "build": "node export-static.mjs",
     "start": "npx --yes serve -p 8080"
