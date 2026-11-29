@@ -158,23 +158,29 @@ for (const r of hipRows) {
   const ra = ra0 + ((num(r.pmRA) ?? 0) * dt) / 3.6e6 / Math.cos((dec0 * Math.PI) / 180);
   const hp = num(r.Hpmag);
 
-  let inGcns = false;
+  // The nearest GCNS star that passes, not the first: close pairs sit inside the match radius together.
+  let match = null;
+  let matchSep = Infinity;
   for (let i = 0; i < gcnsCount; i++) {
     const g = stars[i];
     if (Math.abs(g.dec - dec) > 0.01) continue;
-    if (sepArcsec(ra, dec, g.ra, g.dec) > MATCH_ARCSEC) continue;
+    const s = sepArcsec(ra, dec, g.ra, g.dec);
+    if (s > MATCH_ARCSEC || s >= matchSep) continue;
     if (g.gMag == null || hp == null || Math.abs(hp - g.gMag) <= MATCH_MAG) {
-      inGcns = true;
-      g.hip = Number(r.HIP);
-      const m = hipMain.get(r.HIP);
-      g.hd = m && m.HD ? Number(m.HD) : null;
-      g.name = names.get(r.HIP) ?? null;
-      g.hpMag = hp;
-      g.vMag = m ? num(m.Vmag) : null;
-      g.bV = num(r["B-V"]);
-      g.spType = m && m.SpType ? m.SpType : null;
-      break;
+      match = g;
+      matchSep = s;
     }
+  }
+  const inGcns = match != null;
+  if (match) {
+    match.hip = Number(r.HIP);
+    const m = hipMain.get(r.HIP);
+    match.hd = m && m.HD ? Number(m.HD) : null;
+    match.name = names.get(r.HIP) ?? null;
+    match.hpMag = hp;
+    match.vMag = m ? num(m.Vmag) : null;
+    match.bV = num(r["B-V"]);
+    match.spType = m && m.SpType ? m.SpType : null;
   }
   if (inGcns) continue;
 
